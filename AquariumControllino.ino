@@ -293,39 +293,38 @@ void loop()
   int byteAvailable = 0;
   bool swWatchDog = false;      // switch for communication monitoring
   long resMsrmnt;
-  char buf[bufSize];                  // ring buffer
+  char bufReceive[bufSize];         // buffer for receiving
+  char bufSend[bufSize];            // buffer for writing
   int idxBuf = 0;                   // buffer index
   
   while (true)
   {
-    byteAvailable = Serial.available();
-    while (byteAvailable > 0)
+    // read complete message byte by byte
+    while (Serial.available() > 0)
     {
       // data is available for reading - read data into buffer
       c = Serial.read();
-      byteAvailable--;
-      buf[idxBuf] = c;
+      bufReceive[idxBuf] = c;
       idxBuf++;
 
       if (idxBuf >= bufSize)
       {
         // check message
-        if (checkMessage(buf))
+        if (checkMessage(bufReceive))
         {
           silenceCounter = 0;   // watchdog for monitoring Raspberry Pi
           // message is ok - continue with evaluation
-          evalMessage (buf);
+          evalMessage (bufReceive);
         }
         else
         {
           // message is NOK - send error code
-          fillMessage (buf, answerChecksumsInvalid, 0, 0, 0, 0, 0);
-          Serial.write(buf, bufSize);
+          fillMessage (bufSend, answerChecksumsInvalid, 0, 0, 0, 0, 0);
+          Serial.write(bufSend, bufSize);
         }
         idxBuf = 0;
       }
     }
-    // data is not available for reading - wait
-    delayMicroseconds(10);
+    delay(10);
   }
 }
