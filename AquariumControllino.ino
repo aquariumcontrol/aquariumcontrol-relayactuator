@@ -1,22 +1,29 @@
 #include <Controllino.h>
 
-// code inspired by 
-// https://rimstar.org/science_electronics_projects/raspberry_pi_to_arduino_serial_usb_communication.htm
+//*** AquariumControllino ***
+// - receive requests sent via serial (USB)
+// - actuate relays as per request (set, unset, pulse)
+// - execute ultra sonic wave travel time measurement 
+// - monitor silence of requester and go to safe state when threshold is exceeded
+// - respond relay state when requested
 
-/*
- * serial_usb_simple_arduino - For communicating over USB serial. Send it a '1' (character one) 
- * and it will make the builtin LED start blinking every one second. Send it a '0' 
- * (character zero) and it will make it stop blinking.
- * 
- * Each time it receives one of the commands, it sends back an 'A' for acknowledge.
- * But send it a commmand it doesn't recognize and it sends back an 'E' for error.
- */
-
+//*** Ultra-Sonic Wave travel time measurement ***
 const int trigPinUltrSncTrvlTMsrmnt = CONTROLLINO_D9;
 const int echoPinUltrSncTrvlTMsrmnt = CONTROLLINO_D10;
 const int timeOutPulseIn = 500000;
+//************************************************
 
-// Serial communication protocol
+//*** Serial communication protocol ***
+// 8 byte messages sent by request
+// [0]: data
+// [1]: command
+// [2]: reserved
+// [3]: checksum (XOR) of [0], [1], [2]
+// [4], [5]: data from Controllino
+// [6]: reserved
+// [7]: checksum (XOR) of [4], [5], [6]
+// Controllino responds with same message but adds data when requested
+
 const char bufSize = 8;
 
 const char answerChecksumsInvalid = 'C';  // Message content is faulty
@@ -28,7 +35,9 @@ const char msgCodePulseRelay = 'P';       // Requesting pulsing of relay for lim
 const char msgGetStatus = 'G';            // Requesting IO status
 const char msgHeartbeat = 'H';            // no action required. Alive signal from Raspberry Pi
 const char msgExecUltrSnc = 'M';          // execute travel time measurement of ultra sonic wave
+//**************************************
 
+//*** Safe state ***
 // Controllino is device-agnostic.
 // However, after reset a default configuration is necessary
 const bool defStateR0 = HIGH; // Ventilation
@@ -48,16 +57,24 @@ const bool defStateR13 = HIGH;  // Aux. Pump 1
 const bool defStateR14 = HIGH;  // Aux. Pump 2
 const bool defStateR15 = LOW;   // Heating
 
+const int pauseTimeMillis = 10;
 int silenceCounter = 0;
+const int silenceCounterMax = 5 * 60 * (1000 / pauseTimeMillis); // 5 minutes
+//******************
 
+//*** Internal state ***
+// Record state of relays in order to communicate status back when requested
 bool relayState[16];
+//**********************
 
-void setup() {
+void initPins()
+{
+  // prepare for ultra sonic wave travel time measurement
   pinMode(trigPinUltrSncTrvlTMsrmnt, OUTPUT);
   pinMode(echoPinUltrSncTrvlTMsrmnt, INPUT);
   pinMode(LED_BUILTIN, OUTPUT);
 
-  // set default state of relays. delay 100 milli seconds between to avoid peak currents
+  // set default (safe) state of relays. delay 100 milli seconds between to avoid peak currents
   //*** RELAY R0 ***
   pinMode(CONTROLLINO_R0, OUTPUT);
   digitalWrite(CONTROLLINO_R0, defStateR0);
@@ -153,7 +170,10 @@ void setup() {
   digitalWrite(CONTROLLINO_R15, defStateR15);
   relayState[15] = defStateR15;
   //*****************
+}
 
+void setup() {
+  initPins();
   Serial.begin(9600);
   while (!Serial) {
     ; // wait for serial port to connect. Needed for native USB
@@ -161,6 +181,7 @@ void setup() {
 }
 
 long UltrSncTrvlTMsrmnt() {
+  // ultra sonic wave travel time measurement
   digitalWrite(trigPinUltrSncTrvlTMsrmnt, LOW); // clear the trigger pin
   delayMicroseconds(2);
   digitalWrite(trigPinUltrSncTrvlTMsrmnt, HIGH); // set the trigger pin to high for 10 micro seconds
@@ -171,18 +192,20 @@ long UltrSncTrvlTMsrmnt() {
 
 bool checkMessage (char buf[])
 {
-  // XOR-check of first and second part of buffer
+  // checksum (XOR) check of first and second part of buffer
   return (((buf[0] ^ buf[1] ^ buf[2]) == buf[3]) && ((buf[4] ^ buf[5] ^ buf[6]) == buf[7]));
 }
 
 void addChecksum (char buf[])
 {
+  // calculation of checksum (required because data may be added)
   buf[3] = buf[0] ^ buf[1] ^ buf[2];
   buf[7] = buf[4] ^ buf[5] ^ buf[6];
 }
 
 int getControllinoRelayNumber (char msgByte)
 {
+  // translate communicated relay number to CONTROLLINO definition
   switch (msgByte)
   {
     case 0: return CONTROLLINO_R0; break;
@@ -207,6 +230,7 @@ int getControllinoRelayNumber (char msgByte)
 
 void fillMessage (char buf[], char byte0, char byte1, char byte2, char byte4, char byte5, char byte6)
 {
+  // fill buffer for error-case message
   buf[0] = byte0;
   buf[1] = byte1;
   buf[2] = byte2;
@@ -218,6 +242,7 @@ void fillMessage (char buf[], char byte0, char byte1, char byte2, char byte4, ch
 
 char getCharFromStateArray ()
 {
+  // convert boolean array into bitmap for sending back to requester
   int idx;
   char ret = 0;
   for (idx = 0; idx < 8; idx++)
@@ -233,12 +258,15 @@ char getCharFromStateArray ()
 
 void evalMessage (char buf[])
 {
+  // evaluation of message content and execution of commands
   long resMsrmnt;
   int controllinoRelayNumber;
 
   // evaluate the message and initiate action
   switch (buf[0]) {
+    // evaluate command
     case msgCodeSetRelay:
+      // set specific relay
       controllinoRelayNumber = getControllinoRelayNumber(buf[1]);
       if (controllinoRelayNumber > 0)
       {
@@ -247,6 +275,7 @@ void evalMessage (char buf[])
       }
       break;
     case msgCodeUnsetRelay:
+      // unset specific relay
       controllinoRelayNumber = getControllinoRelayNumber(buf[1]);
       if (controllinoRelayNumber > 0)
       {
@@ -254,7 +283,8 @@ void evalMessage (char buf[])
         relayState[buf[1] % 16] = false;
       }
       break;
-    case msgCodePulseRelay: 
+    case msgCodePulseRelay:
+      // pulsing (ON - pause - OFF) of relays is requested  
       controllinoRelayNumber = getControllinoRelayNumber(buf[1]);
       if (controllinoRelayNumber > 0)
       {
@@ -265,12 +295,15 @@ void evalMessage (char buf[])
       }
       break;
     case msgGetStatus:
+      // relay states are requested
       buf[4] = getCharFromStateArray ();
       addChecksum (buf);
       break;
     case msgHeartbeat:
+      // no action required when requester sends heartbeat
       break;
     case msgExecUltrSnc:
+      // execute ultra sonic wave travel time measurement
       resMsrmnt = UltrSncTrvlTMsrmnt();
       buf[1] = (resMsrmnt & 0xff000000UL) >> 24;
       buf[2] = (resMsrmnt & 0x00ff0000UL) >> 16;
@@ -289,17 +322,15 @@ void evalMessage (char buf[])
 
 void loop()
 {
-  char c;                       // character read from serial device
-  int byteAvailable = 0;
-  bool swWatchDog = false;      // switch for communication monitoring
-  long resMsrmnt;
+  // main loop
+  char c;                           // character read from serial device
   char bufReceive[bufSize];         // buffer for receiving
   char bufSend[bufSize];            // buffer for writing
   int idxBuf = 0;                   // buffer index
   
   while (true)
   {
-    // read complete message byte by byte
+    // read message byte by byte
     while (Serial.available() > 0)
     {
       // data is available for reading - read data into buffer
@@ -307,13 +338,13 @@ void loop()
       bufReceive[idxBuf] = c;
       idxBuf++;
 
-      if (idxBuf >= bufSize)
+      if (idxBuf >= bufSize)        // message is received completely
       {
-        // check message
+        // check message (checksums)
         if (checkMessage(bufReceive))
         {
-          silenceCounter = 0;   // watchdog for monitoring Raspberry Pi
           // message is ok - continue with evaluation
+          silenceCounter = 0;       // watchdog for monitoring requester (Raspberry Pi)
           evalMessage (bufReceive);
         }
         else
@@ -325,6 +356,12 @@ void loop()
         idxBuf = 0;
       }
     }
-    delay(10);
+    delay(pauseTimeMillis);  // allow pause for determining if requester is alive
+    silenceCounter++;
+    if (silenceCounter > silenceCounterMax)
+    {
+      // Caller may be dead - go to safe state
+      initPins();
+    }
   }
 }
