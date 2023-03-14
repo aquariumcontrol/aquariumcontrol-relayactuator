@@ -190,20 +190,20 @@ long UltrSncTrvlTMsrmnt() {
   return pulseIn(echoPinUltrSncTrvlTMsrmnt, HIGH, timeOutPulseIn);
 }
 
-bool checkMessage (char buf[])
+bool checkMessage (unsigned char buf[])
 {
   // checksum (XOR) check of first and second part of buffer
   return (((buf[0] ^ buf[1] ^ buf[2]) == buf[3]) && ((buf[4] ^ buf[5] ^ buf[6]) == buf[7]));
 }
 
-void addChecksum (char buf[])
+void addChecksum (unsigned char buf[])
 {
   // calculation of checksum (required because data may be added)
   buf[3] = buf[0] ^ buf[1] ^ buf[2];
   buf[7] = buf[4] ^ buf[5] ^ buf[6];
 }
 
-int getControllinoRelayNumber (char msgByte)
+int getControllinoRelayNumber (unsigned char msgByte)
 {
   // translate communicated relay number to CONTROLLINO definition
   switch (msgByte)
@@ -228,7 +228,7 @@ int getControllinoRelayNumber (char msgByte)
   }
 }
 
-void fillMessage (char buf[], char byte0, char byte1, char byte2, char byte4, char byte5, char byte6)
+void fillMessage (unsigned char buf[], unsigned char byte0, unsigned char byte1, unsigned char byte2, unsigned char byte4, unsigned char byte5, unsigned char byte6)
 {
   // fill buffer for error-case message
   buf[0] = byte0;
@@ -240,7 +240,7 @@ void fillMessage (char buf[], char byte0, char byte1, char byte2, char byte4, ch
   addChecksum (buf);
 }
 
-char getCharFromStateArray ()
+char getCharFromStateArray (bool stateArray[])
 {
   // convert boolean array into bitmap for sending back to requester
   int idx;
@@ -248,7 +248,7 @@ char getCharFromStateArray ()
   for (idx = 0; idx < 8; idx++)
   {
     ret <<= 1; // shift value to the left
-    if (relayState[idx])
+    if (stateArray[idx])
     {
       ret |= 1; // set least significant bit
     }
@@ -256,7 +256,7 @@ char getCharFromStateArray ()
   return ret;
 }
 
-void evalMessage (char buf[])
+void evalMessage (unsigned char buf[])
 {
   // evaluation of message content and execution of commands
   long resMsrmnt;
@@ -289,14 +289,15 @@ void evalMessage (char buf[])
       if (controllinoRelayNumber > 0)
       {
         digitalWrite (controllinoRelayNumber, HIGH);
-        delay (buf[4] | buf[5] << 8); // assemble delay time from byte
+        delay ((buf[4] << 8) | buf[5]); // assemble delay time from byte
         digitalWrite (controllinoRelayNumber, LOW);
         relayState[buf[1] % 16] = false;
       }
       break;
     case msgGetStatus:
       // relay states are requested
-      buf[4] = getCharFromStateArray ();
+      buf[4] = getCharFromStateArray (relayState);
+      buf[5] = getCharFromStateArray (relayState + 8);
       addChecksum (buf);
       break;
     case msgHeartbeat:
@@ -324,8 +325,8 @@ void loop()
 {
   // main loop
   char c;                           // character read from serial device
-  char bufReceive[bufSize];         // buffer for receiving
-  char bufSend[bufSize];            // buffer for writing
+  unsigned char bufReceive[bufSize];         // buffer for receiving
+  unsigned char bufSend[bufSize];            // buffer for writing
   int idxBuf = 0;                   // buffer index
   
   while (true)
