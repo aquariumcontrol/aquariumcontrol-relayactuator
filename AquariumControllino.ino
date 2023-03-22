@@ -40,7 +40,7 @@ const char msgExecUltrSnc = 'M';          // execute travel time measurement of 
 //*** Safe state ***
 // Controllino is device-agnostic.
 // However, after reset a default configuration is necessary
-const bool defStateR0 = HIGH; // Ventilation
+const bool defStateR0 = LOW;
 const bool defStateR1 = LOW;
 const bool defStateR2 = LOW;
 const bool defStateR3 = LOW;
@@ -50,12 +50,12 @@ const bool defStateR6 = LOW;
 const bool defStateR7 = LOW;
 const bool defStateR8 = LOW;
 const bool defStateR9 = LOW;
-const bool defStateR10 = HIGH;  // Skimmer
-const bool defStateR11 = HIGH;  // Main Pump 1
-const bool defStateR12 = HIGH;  // Main Pump 2
-const bool defStateR13 = HIGH;  // Aux. Pump 1
-const bool defStateR14 = HIGH;  // Aux. Pump 2
-const bool defStateR15 = LOW;   // Heating
+const bool defStateR10 = LOW; 
+const bool defStateR11 = LOW; 
+const bool defStateR12 = LOW; 
+const bool defStateR13 = LOW; 
+const bool defStateR14 = LOW; 
+const bool defStateR15 = LOW;
 
 const int pauseTimeMillis = 10;
 int silenceCounter = 0;
