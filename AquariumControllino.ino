@@ -8,9 +8,12 @@
 // - respond relay state when requested
 
 //*** Ultra-Sonic Wave travel time measurement ***
-const int trigPinUltrSncTrvlTMsrmnt = CONTROLLINO_D9;
+const int trigPinUltrSncTrvlTMsrmnt = CONTROLLINO_R0;
 const int echoPinUltrSncTrvlTMsrmnt = CONTROLLINO_D10;
-const int timeOutPulseIn = 500000;
+const unsigned long timeOutPulseStart  = 40000;
+const unsigned long timeOutPulseFinish = 50000;
+const unsigned int trigPrepLenUltrSncTrvlTMsrmnt = 65000; //= 5; // time before starting the trigger pulse in micro seconds
+const unsigned int trigPulseLenUltrSncTrvlTMsrmnt = 65000; //10; // duration of trigger pulse in micro seconds
 //************************************************
 
 //*** Serial communication protocol ***
@@ -31,6 +34,8 @@ const char answerError = 'E';             // Message could not be interpreted
 
 const char msgCodeSetRelay = 'S';         // Requesting to set relay
 const char msgCodeUnsetRelay = 'U';       // Requesting to unset relay
+const char msgCodeSetDigitalIO = 'D';     // Requesting to set digital IO
+const char msgCodeUnsetDigitalIO = 'J';   // Requesting to unset digital IO
 const char msgCodePulseRelay = 'P';       // Requesting pulsing of relay for limited time
 const char msgGetStatus = 'G';            // Requesting IO status
 const char msgHeartbeat = 'H';            // no action required. Alive signal from Raspberry Pi
@@ -180,14 +185,50 @@ void setup() {
   }
 }
 
-long UltrSncTrvlTMsrmnt() {
-  // ultra sonic wave travel time measurement
+unsigned long UltrSncTrvlTMsrmnt() {
+  unsigned long pulseStartT = 0;
+  unsigned long trvlT = 55;
+  bool echoPinState = false;
+
+  //*** ultra sonic wave travel time measurement ***
+  // Step 0: Check if initial condition is OK
+  echoPinState = digitalRead (echoPinUltrSncTrvlTMsrmnt);
+  if (echoPinState) {
+    return 33; // echo pin is high, but should be low
+  }
+
+  // Step 1: start the transmission
   digitalWrite(trigPinUltrSncTrvlTMsrmnt, LOW); // clear the trigger pin
-  delayMicroseconds(2);
+  delayMicroseconds(trigPrepLenUltrSncTrvlTMsrmnt);
   digitalWrite(trigPinUltrSncTrvlTMsrmnt, HIGH); // set the trigger pin to high for 10 micro seconds
-  delayMicroseconds(10);
+  delayMicroseconds(trigPulseLenUltrSncTrvlTMsrmnt);
   digitalWrite(trigPinUltrSncTrvlTMsrmnt, LOW);
-  return pulseIn(echoPinUltrSncTrvlTMsrmnt, HIGH, timeOutPulseIn);
+  
+  // Step 2: wait for the echo signal to go high
+  echoPinState = digitalRead (echoPinUltrSncTrvlTMsrmnt);
+  while ((!echoPinState) && (pulseStartT < timeOutPulseStart)) {
+    delayMicroseconds(10);
+    echoPinState = digitalRead (echoPinUltrSncTrvlTMsrmnt);
+    pulseStartT += 10;
+  }
+  if ((pulseStartT >= timeOutPulseStart) && (!echoPinState)) {
+    // echo signal stayed low - abort the measurement
+    return timeOutPulseStart;
+  }
+
+  // Step 3: wait for the echo signal to go low
+  echoPinState = digitalRead (echoPinUltrSncTrvlTMsrmnt);
+  while (echoPinState && (trvlT < timeOutPulseFinish)) {
+    delayMicroseconds(10);
+    echoPinState = digitalRead (echoPinUltrSncTrvlTMsrmnt);
+    trvlT += 10;
+  }
+  if (trvlT >= timeOutPulseFinish) {
+    // echo signal stayed high - return dedicated value to allow identification of error case
+    return timeOutPulseFinish;
+  }
+
+  return trvlT;
 }
 
 bool checkMessage (unsigned char buf[])
@@ -228,6 +269,38 @@ int getControllinoRelayNumber (unsigned char msgByte)
   }
 }
 
+int getControllinoDigitalIONumber (unsigned char msgByte)
+{
+  // translate communicated digital IO number to CONTROLLINO definition
+  switch (msgByte)
+  {
+    case 0: return CONTROLLINO_D0; break;
+    case 1: return CONTROLLINO_D1; break;
+    case 2: return CONTROLLINO_D2; break;
+    case 3: return CONTROLLINO_D3; break;
+    case 4: return CONTROLLINO_D4; break;
+    case 5: return CONTROLLINO_D5; break;
+    case 6: return CONTROLLINO_D6; break;
+    case 7: return CONTROLLINO_D7; break;
+    case 8: return CONTROLLINO_D8; break;
+    case 9: return CONTROLLINO_D9; break;
+    case 10: return CONTROLLINO_D10; break;
+    case 11: return CONTROLLINO_D11; break;
+    case 12: return CONTROLLINO_D12; break;
+    case 13: return CONTROLLINO_D13; break;
+    case 14: return CONTROLLINO_D14; break;
+    case 15: return CONTROLLINO_D15; break;
+    case 16: return CONTROLLINO_D16; break;
+    case 17: return CONTROLLINO_D17; break;
+    case 18: return CONTROLLINO_D18; break;
+    case 19: return CONTROLLINO_D19; break;
+    case 20: return CONTROLLINO_D20; break;
+    case 21: return CONTROLLINO_D21; break;
+    case 22: return CONTROLLINO_D22; break;
+    case 23: return CONTROLLINO_D23; break;
+  }
+}
+
 void fillMessage (unsigned char buf[], unsigned char byte0, unsigned char byte1, unsigned char byte2, unsigned char byte4, unsigned char byte5, unsigned char byte6)
 {
   // fill buffer for error-case message
@@ -260,11 +333,12 @@ void evalMessage (unsigned char buf[])
 {
   // evaluation of message content and execution of commands
   long resMsrmnt;
+  unsigned char* resMsrmntPtr = (unsigned char *) &resMsrmnt;
   int controllinoRelayNumber;
+  int controllinoDigitalIONumber;
 
   // evaluate the message and initiate action
-  switch (buf[0]) {
-    // evaluate command
+  switch (buf[0]) {             // evaluate command
     case msgCodeSetRelay:
       // set specific relay
       controllinoRelayNumber = getControllinoRelayNumber(buf[1]);
@@ -281,6 +355,24 @@ void evalMessage (unsigned char buf[])
       {
         digitalWrite (controllinoRelayNumber, LOW);
         relayState[buf[1] % 16] = false;
+      }
+      break;
+    case msgCodeSetDigitalIO:
+      // set specific relay
+      controllinoDigitalIONumber = getControllinoDigitalIONumber(buf[1]);
+      pinMode(controllinoDigitalIONumber, OUTPUT);
+      if (controllinoDigitalIONumber > 0)
+      {
+        digitalWrite (controllinoDigitalIONumber, HIGH);
+      }
+      break;
+    case msgCodeUnsetDigitalIO:
+      // unset specific relay
+      controllinoDigitalIONumber = getControllinoDigitalIONumber(buf[1]);
+      pinMode(controllinoDigitalIONumber, OUTPUT);
+      if (controllinoDigitalIONumber > 0)
+      {
+        digitalWrite (controllinoDigitalIONumber, LOW);
       }
       break;
     case msgCodePulseRelay:
@@ -306,10 +398,10 @@ void evalMessage (unsigned char buf[])
     case msgExecUltrSnc:
       // execute ultra sonic wave travel time measurement
       resMsrmnt = UltrSncTrvlTMsrmnt();
-      buf[1] = (resMsrmnt & 0xff000000UL) >> 24;
-      buf[2] = (resMsrmnt & 0x00ff0000UL) >> 16;
-      buf[4] = (resMsrmnt & 0x0000ff00UL) >>  8;
-      buf[5] = (resMsrmnt & 0x000000ffUL)      ; 
+      buf[1] = *(resMsrmntPtr+3);
+      buf[2] = *(resMsrmntPtr+2);
+      buf[4] = *(resMsrmntPtr+1);
+      buf[5] = *(resMsrmntPtr+0);
       addChecksum (buf);
       break;
     default:
