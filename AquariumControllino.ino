@@ -63,13 +63,24 @@ const bool defStateR14 = LOW;
 const bool defStateR15 = LOW;
 
 const int pauseTimeMillis = 10;
+
+// Communication check: Controllino must received a valid message within 3 minute or go to safe state
 int silenceCounter = 0;
-const int silenceCounterMax = 3 * 60 * (1000 / pauseTimeMillis); // 5 minutes
+const int silenceCounterMax = 3 * 60 * (1000 / pauseTimeMillis); // 3 minutes
+//******************
+
+// Unsafe state check: Two relays have only limited allowed time to be different than safe state (LOW)
+const int unsafeStateCounterMax = 1 * 60 * (1000 / pauseTimeMillis); // 1 minute
+const int unsafeStateRelayId1 = 8;  // feeder
+const int unsafeStateRelayId2 = 11; // refill pump
 //******************
 
 //*** Internal state ***
 // Record state of relays in order to communicate status back when requested
 bool relayState[16];
+
+// Record loop cycles in which the relay is in a not-safe state (HIGH)
+int unsafeStateCounter[16];
 //**********************
 
 void initPins()
@@ -81,96 +92,112 @@ void initPins()
   pinMode(CONTROLLINO_R0, OUTPUT);
   digitalWrite(CONTROLLINO_R0, defStateR0);
   relayState[0] = defStateR0;
+  unsafeStateCounter[0] = 0;
   //****************
   delay(100);
   //*** RELAY R1 ***
   pinMode(CONTROLLINO_R1, OUTPUT);
   digitalWrite(CONTROLLINO_R1, defStateR1);
   relayState[1] = defStateR1;
+  unsafeStateCounter[1] = 0;
   //****************
   delay(100);
   //*** RELAY R2 ***
   pinMode(CONTROLLINO_R2, OUTPUT);
   digitalWrite(CONTROLLINO_R2, defStateR2);
   relayState[2] = defStateR2;
+  unsafeStateCounter[2] = 0;
   //****************
   delay(100);
   //*** RELAY R3 ***
   pinMode(CONTROLLINO_R3, OUTPUT);
   digitalWrite(CONTROLLINO_R3, defStateR3);
   relayState[3] = defStateR3;
+  unsafeStateCounter[3] = 0;
   //****************
   delay(100);
   //*** RELAY R4 ***
   pinMode(CONTROLLINO_R4, OUTPUT);
   digitalWrite(CONTROLLINO_R4, defStateR4);
   relayState[4] = defStateR4;
+  unsafeStateCounter[4] = 0;
   //****************
   delay(100);
   //*** RELAY R5 ***
   pinMode(CONTROLLINO_R5, OUTPUT);
   digitalWrite(CONTROLLINO_R5, defStateR5);
   relayState[5] = defStateR5;
+  unsafeStateCounter[5] = 0;
   //****************
   delay(100);
   //*** RELAY R6 ***
   pinMode(CONTROLLINO_R6, OUTPUT);
   digitalWrite(CONTROLLINO_R6, defStateR6);
   relayState[6] = defStateR6;
+  unsafeStateCounter[6] = 0;
   //****************
   delay(100);
   //*** RELAY R7 ***
   pinMode(CONTROLLINO_R7, OUTPUT);
   digitalWrite(CONTROLLINO_R7, defStateR7);
   relayState[7] = defStateR7;
+  unsafeStateCounter[7] = 0;
   //****************
   delay(100);
   //*** RELAY R8 ***
   pinMode(CONTROLLINO_R8, OUTPUT);
   digitalWrite(CONTROLLINO_R8, defStateR8);
   relayState[8] = defStateR8;
+  unsafeStateCounter[8] = 0;
   //****************
   delay(100);
   //*** RELAY R9 ***
   pinMode(CONTROLLINO_R9, OUTPUT);
   digitalWrite(CONTROLLINO_R9, defStateR9);
   relayState[9] = defStateR9;
+  unsafeStateCounter[9] = 0;
   //****************
   delay(100);
   //*** RELAY R10 ***
   pinMode(CONTROLLINO_R10, OUTPUT);
   digitalWrite(CONTROLLINO_R10, defStateR10);
   relayState[10] = defStateR10;
+  unsafeStateCounter[10] = 0;
   //*****************
   delay(100);
   //*** RELAY R11 ***
   pinMode(CONTROLLINO_R11, OUTPUT);
   digitalWrite(CONTROLLINO_R11, defStateR11);
   relayState[11] = defStateR11;
+  unsafeStateCounter[11] = 0;
   //*****************
   delay(100);
   //*** RELAY R12 ***
   pinMode(CONTROLLINO_R12, OUTPUT);
   digitalWrite(CONTROLLINO_R12, defStateR12);
   relayState[12] = defStateR12;
+  unsafeStateCounter[12] = 0;
   //*****************
   delay(100);
   //*** RELAY R13 ***
   pinMode(CONTROLLINO_R13, OUTPUT);
   digitalWrite(CONTROLLINO_R13, defStateR13);
   relayState[13] = defStateR13;
+  unsafeStateCounter[13] = 0;
   //*****************
   delay(100);
   //*** RELAY R14 ***
   pinMode(CONTROLLINO_R14, OUTPUT);
   digitalWrite(CONTROLLINO_R14, defStateR14);
   relayState[14] = defStateR14;
+  unsafeStateCounter[14] = 0;
   //*****************
   delay(100);
   //*** RELAY R15 ***
   pinMode(CONTROLLINO_R15, OUTPUT);
   digitalWrite(CONTROLLINO_R15, defStateR15);
   relayState[15] = defStateR15;
+  unsafeStateCounter[15] = 0;
   //*****************
 }
 
@@ -362,7 +389,8 @@ void loop()
   unsigned char bufReceive[bufSize];          // buffer for receiving
   unsigned char bufSend[bufSize];             // buffer for writing
   int idxBuf = 0;                             // buffer index
-  
+  int idxUnsafeStateCheck = 0;                // index to iterate through unsafeState array
+
   while (true)
   {
     // read message byte by byte
@@ -389,6 +417,35 @@ void loop()
           Serial.write(bufSend, bufSize);
         }
         idxBuf = 0;
+      }
+
+      // unsafe state check for two relays
+      if (relayState[unsafeStateRelayId1] != LOW)
+      {
+        unsafeStateCounter[unsafeStateRelayId1]++;
+      }
+      else {
+        unsafeStateCounter[unsafeStateRelayId1] = 0;
+      }
+      if (relayState[unsafeStateRelayId2] != LOW)
+      {
+        unsafeStateCounter[unsafeStateRelayId2]++;
+      }
+      else
+      {
+        unsafeStateCounter[unsafeStateRelayId2] = 0;
+      }
+      if (unsafeStateCounter[unsafeStateRelayId1] > unsafeStateCounterMax)
+      {
+        digitalWrite(unsafeStateRelayId1, LOW);
+        relayState[unsafeStateRelayId1] = LOW;
+        // counter will be reset during next cycle
+      }
+      if (unsafeStateCounter[unsafeStateRelayId2] > unsafeStateCounterMax)
+      {
+        digitalWrite(unsafeStateRelayId2, LOW);
+        relayState[unsafeStateRelayId2] = LOW;
+        // counter will be reset during next cycle
       }
     }
     delay(pauseTimeMillis);  // allow pause for determining if requester is alive
