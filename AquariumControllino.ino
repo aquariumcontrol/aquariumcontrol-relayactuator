@@ -3,9 +3,10 @@
 //*** AquariumControllino ***
 // - receive requests sent via serial (USB)
 // - actuate relays as per request (set, unset, pulse)
-// - execute ultra sonic wave travel time measurement 
 // - monitor silence of requester and go to safe state when threshold is exceeded
+// - monitor switch on time for selected relays (refill pump, feeder)
 // - respond relay state when requested
+// - receive heartbeat
 
 //*** Ultra-Sonic Wave travel time measurement ***
 const int trigPinUltrSncTrvlTMsrmnt = CONTROLLINO_R0;
@@ -39,7 +40,6 @@ const char msgCodeUnsetDigitalIO = 'J';   // Requesting to unset digital IO
 const char msgCodePulseRelay = 'P';       // Requesting pulsing of relay for limited time
 const char msgGetStatus = 'G';            // Requesting IO status
 const char msgHeartbeat = 'H';            // no action required. Alive signal from Raspberry Pi
-const char msgExecUltrSnc = 'M';          // execute travel time measurement of ultra sonic wave
 //**************************************
 
 //*** Safe state ***
@@ -64,7 +64,7 @@ const bool defStateR15 = LOW;
 
 const int pauseTimeMillis = 10;
 int silenceCounter = 0;
-const int silenceCounterMax = 5 * 60 * (1000 / pauseTimeMillis); // 5 minutes
+const int silenceCounterMax = 3 * 60 * (1000 / pauseTimeMillis); // 5 minutes
 //******************
 
 //*** Internal state ***
@@ -74,9 +74,6 @@ bool relayState[16];
 
 void initPins()
 {
-  // prepare for ultra sonic wave travel time measurement
-  pinMode(trigPinUltrSncTrvlTMsrmnt, OUTPUT);
-  pinMode(echoPinUltrSncTrvlTMsrmnt, INPUT);
   pinMode(LED_BUILTIN, OUTPUT);
 
   // set default (safe) state of relays. delay 100 milli seconds between to avoid peak currents
@@ -183,52 +180,6 @@ void setup() {
   while (!Serial) {
     ; // wait for serial port to connect. Needed for native USB
   }
-}
-
-unsigned long UltrSncTrvlTMsrmnt() {
-  unsigned long pulseStartT = 0;
-  unsigned long trvlT = 55;
-  bool echoPinState = false;
-
-  //*** ultra sonic wave travel time measurement ***
-  // Step 0: Check if initial condition is OK
-  echoPinState = digitalRead (echoPinUltrSncTrvlTMsrmnt);
-  if (echoPinState) {
-    return 33; // echo pin is high, but should be low
-  }
-
-  // Step 1: start the transmission
-  digitalWrite(trigPinUltrSncTrvlTMsrmnt, LOW); // clear the trigger pin
-  delayMicroseconds(trigPrepLenUltrSncTrvlTMsrmnt);
-  digitalWrite(trigPinUltrSncTrvlTMsrmnt, HIGH); // set the trigger pin to high for 10 micro seconds
-  delayMicroseconds(trigPulseLenUltrSncTrvlTMsrmnt);
-  digitalWrite(trigPinUltrSncTrvlTMsrmnt, LOW);
-  
-  // Step 2: wait for the echo signal to go high
-  echoPinState = digitalRead (echoPinUltrSncTrvlTMsrmnt);
-  while ((!echoPinState) && (pulseStartT < timeOutPulseStart)) {
-    delayMicroseconds(10);
-    echoPinState = digitalRead (echoPinUltrSncTrvlTMsrmnt);
-    pulseStartT += 10;
-  }
-  if ((pulseStartT >= timeOutPulseStart) && (!echoPinState)) {
-    // echo signal stayed low - abort the measurement
-    return timeOutPulseStart;
-  }
-
-  // Step 3: wait for the echo signal to go low
-  echoPinState = digitalRead (echoPinUltrSncTrvlTMsrmnt);
-  while (echoPinState && (trvlT < timeOutPulseFinish)) {
-    delayMicroseconds(10);
-    echoPinState = digitalRead (echoPinUltrSncTrvlTMsrmnt);
-    trvlT += 10;
-  }
-  if (trvlT >= timeOutPulseFinish) {
-    // echo signal stayed high - return dedicated value to allow identification of error case
-    return timeOutPulseFinish;
-  }
-
-  return trvlT;
 }
 
 bool checkMessage (unsigned char buf[])
@@ -395,15 +346,6 @@ void evalMessage (unsigned char buf[])
     case msgHeartbeat:
       // no action required when requester sends heartbeat
       break;
-    case msgExecUltrSnc:
-      // execute ultra sonic wave travel time measurement
-      resMsrmnt = UltrSncTrvlTMsrmnt();
-      buf[1] = *(resMsrmntPtr+3);
-      buf[2] = *(resMsrmntPtr+2);
-      buf[4] = *(resMsrmntPtr+1);
-      buf[5] = *(resMsrmntPtr+0);
-      addChecksum (buf);
-      break;
     default:
       // respond with error code
       buf[0] = answerError;
@@ -416,10 +358,10 @@ void evalMessage (unsigned char buf[])
 void loop()
 {
   // main loop
-  char c;                           // character read from serial device
-  unsigned char bufReceive[bufSize];         // buffer for receiving
-  unsigned char bufSend[bufSize];            // buffer for writing
-  int idxBuf = 0;                   // buffer index
+  char c;                                     // character read from serial device
+  unsigned char bufReceive[bufSize];          // buffer for receiving
+  unsigned char bufSend[bufSize];             // buffer for writing
+  int idxBuf = 0;                             // buffer index
   
   while (true)
   {
