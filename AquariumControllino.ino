@@ -8,15 +8,6 @@
 // - respond relay state when requested
 // - receive heartbeat
 
-//*** Ultra-Sonic Wave travel time measurement ***
-const int trigPinUltrSncTrvlTMsrmnt = CONTROLLINO_R0;
-const int echoPinUltrSncTrvlTMsrmnt = CONTROLLINO_D10;
-const unsigned long timeOutPulseStart  = 40000;
-const unsigned long timeOutPulseFinish = 50000;
-const unsigned int trigPrepLenUltrSncTrvlTMsrmnt = 65000; //= 5; // time before starting the trigger pulse in micro seconds
-const unsigned int trigPulseLenUltrSncTrvlTMsrmnt = 65000; //10; // duration of trigger pulse in micro seconds
-//************************************************
-
 //*** Serial communication protocol ***
 // 8 byte messages sent by request
 // [0]: data
