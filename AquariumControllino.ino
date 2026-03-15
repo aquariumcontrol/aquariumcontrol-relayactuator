@@ -46,11 +46,11 @@ const bool defStateR6 = LOW;
 const bool defStateR7 = LOW;
 const bool defStateR8 = LOW;
 const bool defStateR9 = LOW;
-const bool defStateR10 = LOW; 
-const bool defStateR11 = LOW; 
-const bool defStateR12 = LOW; 
-const bool defStateR13 = LOW; 
-const bool defStateR14 = LOW; 
+const bool defStateR10 = HIGH; 
+const bool defStateR11 = HIGH; 
+const bool defStateR12 = HIGH; 
+const bool defStateR13 = HIGH; 
+const bool defStateR14 = HIGH; 
 const bool defStateR15 = LOW;
 
 const int pauseTimeMillis = 10;
