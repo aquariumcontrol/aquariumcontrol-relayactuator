@@ -294,6 +294,7 @@ int getControllinoDigitalIONumber (unsigned char msgByte)
     case 21: return CONTROLLINO_D21; break;
     case 22: return CONTROLLINO_D22; break;
     case 23: return CONTROLLINO_D23; break;
+    default: return -1;
   }
 }
 
@@ -357,20 +358,20 @@ void evalMessage (unsigned char buf[])
       break;
     // [impl->SW_REQ__relayactuator__digital_io_control]
     case msgCodeSetDigitalIO:
-      // set specific relay
+      // set specific digital IO
       controllinoDigitalIONumber = getControllinoDigitalIONumber(buf[1]);
-      pinMode(controllinoDigitalIONumber, OUTPUT);
-      if (controllinoDigitalIONumber > 0)
+      if (controllinoDigitalIONumber >= 0)
       {
+        pinMode(controllinoDigitalIONumber, OUTPUT);
         digitalWrite (controllinoDigitalIONumber, HIGH);
       }
       break;
     case msgCodeUnsetDigitalIO:
-      // unset specific relay
+      // unset specific digital IO
       controllinoDigitalIONumber = getControllinoDigitalIONumber(buf[1]);
-      pinMode(controllinoDigitalIONumber, OUTPUT);
-      if (controllinoDigitalIONumber > 0)
+      if (controllinoDigitalIONumber >= 0)
       {
+        pinMode(controllinoDigitalIONumber, OUTPUT);
         digitalWrite (controllinoDigitalIONumber, LOW);
       }
       break;
@@ -480,6 +481,7 @@ void loop()
     {
       // Caller may be dead - go to safe state
       initPins();
+      silenceCounter = 0;
     }
   }
 }
