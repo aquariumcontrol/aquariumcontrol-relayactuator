@@ -62,8 +62,8 @@ const int silenceCounterMax = 3 * 60 * (1000 / pauseTimeMillis); // 3 minutes
 
 // Unsafe state check: Two relays have only limited allowed time to be different than safe state (LOW)
 const int unsafeStateCounterMax = 1 * 60 * (1000 / pauseTimeMillis); // 1 minute
-const int unsafeStateRelayId1 = 8;  // feeder
-const int unsafeStateRelayId2 = 11; // refill pump
+const int unsafeStateRelayId1 = 4;  // refill pump
+const int unsafeStateRelayId2 = 6; // feeder
 //******************
 
 //*** Internal state ***
@@ -240,6 +240,31 @@ int getControllinoRelayNumber (unsigned char msgByte)
   }
 }
 
+bool getDefaultState (unsigned char msgByte)
+{
+  // provide default state for communicated relay number
+  switch (msgByte)
+  {
+    case 0: return defStateR0; break;
+    case 1: return defStateR1; break;
+    case 2: return defStateR2; break;
+    case 3: return defStateR3; break;
+    case 4: return defStateR4; break;
+    case 5: return defStateR5; break;
+    case 6: return defStateR6; break;
+    case 7: return defStateR7; break;
+    case 8: return defStateR8; break;
+    case 9: return defStateR9; break;
+    case 10: return defStateR10; break;
+    case 11: return defStateR11; break;
+    case 12: return defStateR12; break;
+    case 13: return defStateR13; break;
+    case 14: return defStateR14; break;
+    case 15: return defStateR15; break;
+    default: return LOW;
+  }
+}
+
 int getControllinoDigitalIONumber (unsigned char msgByte)
 {
   // translate communicated digital IO number to CONTROLLINO definition
@@ -369,8 +394,8 @@ void evalMessage (unsigned char buf[])
       addChecksum (buf);
       break;
     case msgHeartbeat:
-      // no action required when requester sends heartbeat
-      break;
+      // no action nor response required when requester sends heartbeat
+      return;
     // [impl->SW_REQ__relayactuator__unknown_command_error]
     default:
       // respond with error code
@@ -418,36 +443,36 @@ void loop()
         }
         idxBuf = 0;
       }
+    }
 
-      // [impl->SW_REQ__relayactuator__unsafe_state_timeout]
-      // unsafe state check for two relays
-      if (relayState[unsafeStateRelayId1] != LOW)
-      {
-        unsafeStateCounter[unsafeStateRelayId1]++;
-      }
-      else {
-        unsafeStateCounter[unsafeStateRelayId1] = 0;
-      }
-      if (relayState[unsafeStateRelayId2] != LOW)
-      {
-        unsafeStateCounter[unsafeStateRelayId2]++;
-      }
-      else
-      {
-        unsafeStateCounter[unsafeStateRelayId2] = 0;
-      }
-      if (unsafeStateCounter[unsafeStateRelayId1] > unsafeStateCounterMax)
-      {
-        digitalWrite(unsafeStateRelayId1, LOW);
-        relayState[unsafeStateRelayId1] = LOW;
-        // counter will be reset during next cycle
-      }
-      if (unsafeStateCounter[unsafeStateRelayId2] > unsafeStateCounterMax)
-      {
-        digitalWrite(unsafeStateRelayId2, LOW);
-        relayState[unsafeStateRelayId2] = LOW;
-        // counter will be reset during next cycle
-      }
+    // [impl->SW_REQ__relayactuator__unsafe_state_timeout]
+    // unsafe state check for two relays
+    if (relayState[unsafeStateRelayId1] != getDefaultState(unsafeStateRelayId1))
+    {
+      unsafeStateCounter[unsafeStateRelayId1]++;
+    }
+    else {
+      unsafeStateCounter[unsafeStateRelayId1] = 0;
+    }
+    if (relayState[unsafeStateRelayId2] != getDefaultState(unsafeStateRelayId2))
+    {
+      unsafeStateCounter[unsafeStateRelayId2]++;
+    }
+    else
+    {
+      unsafeStateCounter[unsafeStateRelayId2] = 0;
+    }
+    if (unsafeStateCounter[unsafeStateRelayId1] > unsafeStateCounterMax)
+    {
+      digitalWrite(getControllinoRelayNumber(unsafeStateRelayId1), getDefaultState(unsafeStateRelayId1));
+      relayState[unsafeStateRelayId1] = getDefaultState(unsafeStateRelayId1);
+      // counter will be reset during next cycle
+    }
+    if (unsafeStateCounter[unsafeStateRelayId2] > unsafeStateCounterMax)
+    {
+      digitalWrite(getControllinoRelayNumber(unsafeStateRelayId2), getDefaultState(unsafeStateRelayId2));
+      relayState[unsafeStateRelayId2] = getDefaultState(unsafeStateRelayId2);
+      // counter will be reset during next cycle
     }
     delay(pauseTimeMillis);  // allow pause for determining if requester is alive
     silenceCounter++;

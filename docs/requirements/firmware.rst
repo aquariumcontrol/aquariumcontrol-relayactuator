@@ -151,10 +151,11 @@ Level-2 firmware requirements (``sw_req``) for
    :version: 1
 
    The firmware shall reset ``silenceCounter`` to ``0`` whenever any valid
-   checksummed serial frame (including heartbeat ``'H'``) is received, increment
-   ``silenceCounter`` once per ``pauseTimeMillis`` (10 ms) main-loop cycle, and
-   invoke ``initPins()`` to force all relays back to safe default states if
-   ``silenceCounter`` exceeds ``silenceCounterMax`` (18,000 cycles, ~3 minutes).
+   checksummed serial frame (including one-way heartbeat ``'H'``, which
+   transmits no response frame) is received, increment ``silenceCounter`` once
+   per ``pauseTimeMillis`` (10 ms) main-loop cycle, and invoke ``initPins()`` to
+   force all relays back to safe default states if ``silenceCounter`` exceeds
+   ``silenceCounterMax`` (18,000 cycles, ~3 minutes).
 
 .. sw_req:: Independent Maximum Runtime Guard for Feeder and Refill Pump
    :id: SW_REQ__relayactuator__unsafe_state_timeout
@@ -171,7 +172,7 @@ Level-2 firmware requirements (``sw_req``) for
    :version: 1
 
    Independently of the host controller and heartbeat status, the firmware shall
-   supervise continuous active runtime of the feeder relay (``R8``) and fresh
-   water refill pump relay (``R11``) and force the relay to its safe off-state
-   whenever its active duration exceeds ``unsafeStateCounterMax`` (6,000 cycles,
-   ~1 minute).
+   supervise continuous active runtime of the fresh water refill pump relay
+   (``R4``) and feeder relay (``R6``) and force the relay back to its configured
+   safe default state whenever its active duration exceeds
+   ``unsafeStateCounterMax`` (6,000 cycles, ~1 minute).

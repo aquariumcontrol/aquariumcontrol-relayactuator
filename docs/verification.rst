@@ -129,7 +129,7 @@ on target hardware.
    :tags: relayactuator_manual
    :version: 1
 
-   Energize the feeder (``R8``) and refill pump (``R11``) relays while
-   continuing to transmit valid ``'H'`` heartbeats so the 3-minute silence
+   Energize the fresh water refill pump (``R4``) and feeder (``R6``) relays
+   while continuing to transmit valid ``'H'`` heartbeats so the 3-minute silence
    watchdog does not fire, and verify that the Controllino autonomously forces
-   each relay off after ~1 minute.
+   each relay back to its safe default state after ~1 minute.
