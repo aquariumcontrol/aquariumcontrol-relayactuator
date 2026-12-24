@@ -74,6 +74,7 @@ bool relayState[16];
 int unsafeStateCounter[16];
 //**********************
 
+// [impl->SW_REQ__relayactuator__safe_default_init]
 void initPins()
 {
   pinMode(LED_BUILTIN, OUTPUT);
@@ -200,6 +201,7 @@ void setup() {
   }
 }
 
+// [impl->SW_REQ__relayactuator__serial_frame_validation]
 bool checkMessage (unsigned char buf[])
 {
   // checksum (XOR) check of first and second part of buffer
@@ -282,6 +284,7 @@ void fillMessage (unsigned char buf[], unsigned char byte0, unsigned char byte1,
   addChecksum (buf);
 }
 
+// [impl->SW_REQ__relayactuator__relay_status_query]
 char getCharFromStateArray (bool stateArray[])
 {
   // convert boolean array into bitmap for sending back to requester
@@ -308,6 +311,7 @@ void evalMessage (unsigned char buf[])
 
   // evaluate the message and initiate action
   switch (buf[0]) {             // evaluate command
+    // [impl->SW_REQ__relayactuator__relay_set_unset]
     case msgCodeSetRelay:
       // set specific relay
       controllinoRelayNumber = getControllinoRelayNumber(buf[1]);
@@ -326,6 +330,7 @@ void evalMessage (unsigned char buf[])
         relayState[buf[1] % 16] = false;
       }
       break;
+    // [impl->SW_REQ__relayactuator__digital_io_control]
     case msgCodeSetDigitalIO:
       // set specific relay
       controllinoDigitalIONumber = getControllinoDigitalIONumber(buf[1]);
@@ -344,6 +349,7 @@ void evalMessage (unsigned char buf[])
         digitalWrite (controllinoDigitalIONumber, LOW);
       }
       break;
+    // [impl->SW_REQ__relayactuator__relay_pulse]
     case msgCodePulseRelay:
       // pulsing (ON - pause - OFF) of relays is requested  
       controllinoRelayNumber = getControllinoRelayNumber(buf[1]);
@@ -355,6 +361,7 @@ void evalMessage (unsigned char buf[])
         relayState[buf[1] % 16] = false;
       }
       break;
+    // [impl->SW_REQ__relayactuator__relay_status_query]
     case msgGetStatus:
       // relay states are requested
       buf[4] = getCharFromStateArray (relayState);
@@ -364,6 +371,7 @@ void evalMessage (unsigned char buf[])
     case msgHeartbeat:
       // no action required when requester sends heartbeat
       break;
+    // [impl->SW_REQ__relayactuator__unknown_command_error]
     default:
       // respond with error code
       buf[0] = answerError;
@@ -398,6 +406,7 @@ void loop()
         if (checkMessage(bufReceive))
         {
           // message is ok - continue with evaluation
+          // [impl->SW_REQ__relayactuator__silence_watchdog]
           silenceCounter = 0;       // watchdog for monitoring requester (Raspberry Pi)
           evalMessage (bufReceive);
         }
@@ -410,6 +419,7 @@ void loop()
         idxBuf = 0;
       }
 
+      // [impl->SW_REQ__relayactuator__unsafe_state_timeout]
       // unsafe state check for two relays
       if (relayState[unsafeStateRelayId1] != LOW)
       {
