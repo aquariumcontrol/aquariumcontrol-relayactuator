@@ -36,7 +36,7 @@ Level-2 firmware requirements (``sw_req``) for
    :derived_from: SYS_REQ__relays__control_actuators
    :mitigates: HAZ__controller_hang_relay_stuck
    :verification_method: system_test
-   :tags: needs_impl
+   :tags: needs_impl, needs_itest
    :version: 1
 
    The firmware shall receive fixed 8-byte serial frames at 9600 baud and verify
@@ -55,7 +55,7 @@ Level-2 firmware requirements (``sw_req``) for
    :satisfied_by: COMP__relayactuator__firmware
    :derived_from: SYS_REQ__relays__control_actuators
    :verification_method: system_test
-   :tags: needs_impl
+   :tags: needs_impl, needs_itest
    :version: 1
 
    When a checksum-valid serial frame contains an unrecognized command byte in

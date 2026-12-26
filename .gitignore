@@ -17,3 +17,10 @@ build/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Python HIL test environment & reports
+.venv/
+.pytest_cache/
+__pycache__/
+*.pyc
+junit.xml
