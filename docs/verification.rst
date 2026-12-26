@@ -3,7 +3,7 @@ Controllino Hardware Bench Verification
 ==========================================
 
 Manual and hardware-in-the-loop (HIL) bench verification cases
-(``test_case`` / ``TC__``) verifying the Controllino Maxi firmware requirements
+(``test_case`` / ``TC__``) verifying the CONTROLLINO MEGA firmware requirements
 on target hardware.
 
 .. test_case:: Verify Safe Default Relay Initialization and Staggered Startup
@@ -16,7 +16,7 @@ on target hardware.
    :tags: relayactuator_manual
    :version: 1
 
-   Power-cycle or reset the Controllino Maxi and verify via relay indicator LEDs
+   Power-cycle or reset the CONTROLLINO MEGA and verify via relay indicator LEDs
    and a subsequent ``'G'`` status query that relays ``R0..R9`` and ``R15``
    initialize to ``LOW``, relays ``R10..R14`` initialize to ``HIGH``, and relay
    transitions are staggered by ~100 ms.

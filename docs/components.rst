@@ -3,7 +3,7 @@ aquariumcontrol-relayactuator Components
 ========================================
 
 Software module (``sw_mod`` / ``MOD__``) and component inventory
-(``comp`` / ``COMP__``) for the Controllino Maxi Arduino firmware repository
+(``comp`` / ``COMP__``) for the CONTROLLINO MEGA Arduino firmware repository
 ``aquariumcontrol-relayactuator``.
 
 .. sw_mod:: Controllino Relay Actuator Firmware
@@ -17,7 +17,7 @@ Software module (``sw_mod`` / ``MOD__``) and component inventory
    :implements: INT__controllino_serial
    :version: 1
 
-   Arduino-based firmware deployed on the Controllino Maxi industrial PLC
+   Arduino-based firmware deployed on the CONTROLLINO MEGA industrial PLC
    (``AquariumControllino/AquariumControllino.ino``) that executes relay switching commands received
    over USB serial and enforces autonomous local failsafe timers.
 
@@ -32,7 +32,7 @@ Software module (``sw_mod`` / ``MOD__``) and component inventory
    :implements: INT__controllino_serial
    :version: 1
 
-   Single-sketch Controllino Maxi firmware (``AquariumControllino/AquariumControllino.ino``)
+   Single-sketch CONTROLLINO MEGA firmware (``AquariumControllino/AquariumControllino.ino``)
    handling 8-byte checksummed serial framing, relay/digital-IO switching,
    safe-state initialization, communication silence watchdog, and per-relay
    maximum runtime supervision.
