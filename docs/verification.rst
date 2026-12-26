@@ -1,10 +1,58 @@
-==========================================
+=======================================
 Controllino Hardware Bench Verification
-==========================================
+=======================================
 
-Manual and hardware-in-the-loop (HIL) bench verification cases
-(``test_case`` / ``TC__``) verifying the CONTROLLINO MEGA firmware requirements
-on target hardware.
+Component Test Plan for :need:`MOD__relayactuator`
+(``aquariumcontrol-relayactuator``). For the system-wide verification pyramid
+and hazard verification matrix, see :doc:`/system/test_plan`.
+
+Scope & Test Levels
+===================
+
+Because the firmware runs directly on AVR microcontroller hardware
+(**CONTROLLINO MEGA**) controlling live 230 V/24 V relays and autonomous
+safety timers, verification is performed as **Manual / Hardware-in-the-Loop
+(HIL) Bench Testing** covering all 9 firmware requirements
+(:doc:`requirements/index`).
+
+Test Methodologies & Tools
+==========================
+
+* **Target-Hardware Protocol & Fault Injection:** Sending valid and
+  deliberately corrupted 8-byte XOR-checksummed serial frames over USB serial
+  at 9600 baud (via a serial script or ``aquarium_commissioning``) and
+  observing echoed frames, error codes (``'C'``, ``'E'``), and physical relay
+  LED/contact states.
+* **Autonomous Failsafe Verification:** Unplugging USB serial (or silencing
+  heartbeats) to prove the 3-minute communication silence watchdog, and holding
+  relays ``R4`` / ``R6`` energized while transmitting valid ``'H'`` heartbeats
+  to prove the independent 1-minute per-relay runtime guard.
+* **Build Verification:** Compiling and flashing the sketch in the Arduino IDE
+  targeting ``CONTROLLINO_Boards:avr:controllino_mega`` (:doc:`firmware_build`).
+
+Test Environment & Execution
+============================
+
+#. Flash the updated sketch via the Arduino IDE (:doc:`firmware_build`).
+#. Connect the CONTROLLINO MEGA via USB serial with live aquarium pumps and
+   heaters **disconnected** (verify using relay indicator LEDs and multimeter /
+   bench load).
+#. Stop ``aquarium_control.service`` on the Raspberry Pi if testing via
+   ``aquarium_commissioning`` (:doc:`/operations/commissioning`).
+#. Execute every bench verification case below in sequence.
+
+Quality Gates & Known Limitations
+=================================
+
+* **Firmware release gate:** Every firmware modification must compile cleanly
+  in the Arduino IDE and pass all 9 hardware bench cases below before
+  reconnecting live aquarium equipment.
+* **Known limitations:** No automated AVR emulator/host unit-test harness is
+  configured; all 9 firmware requirements rely on physical target bench
+  verification.
+
+Traceable Test Cases
+====================
 
 .. test_case:: Verify Safe Default Relay Initialization and Staggered Startup
    :id: TC__relayactuator_manual__safe_default_init
