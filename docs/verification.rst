@@ -14,36 +14,40 @@ Because the firmware runs directly on AVR microcontroller hardware
 safety timers, verification combines two tiers covering all 9 firmware
 requirements (:doc:`requirements/index`):
 
-#. **Automated Hardware-in-the-Loop (HIL) Protocol Tests** (``tests/test_serial_protocol.py``):
-   A ``pytest`` + ``pyserial`` suite automatically verifying 8-byte dual-XOR
-   checksum rejection (``'C'``) and unrecognized command rejection (``'E'``)
-   while asserting that the 16-relay bitmap (``'G'``) remains unchanged.
+#. **Automated Hardware-in-the-Loop (HIL) Protocol & Failsafe Tests** (``tests/``):
+   A ``pytest`` + ``pyserial`` suite automatically verifying:
+
+   * Non-actuating protocol fault injection (``tests/test_serial_protocol.py``):
+     8-byte dual-XOR checksum rejection (``'C'``) and unrecognized command
+     rejection (``'E'``) while asserting that the 16-relay bitmap (``'G'``)
+     remains unchanged.
+   * Autonomous hardware failsafe timers (``tests/test_failsafe_timers.py``,
+     opt-in via ``--allow-actuation``): the independent 1-minute runtime cutoff
+     on refill pump (``R4``) and feeder (``R6``) while heartbeats continue, and
+     the 3-minute communication silence watchdog fallback to safe defaults
+     (including >3-minute ``'H'`` heartbeat hold).
 #. **Manual Hardware Bench / HIL Cases:** Target-hardware verification cases
-   for safe-default relay startup, relay/digital-IO switching, timed pulsing,
-   3-minute communication silence fallback, and 1-minute per-relay runtime
-   cutoffs.
+   for safe-default relay startup, physical relay/digital-IO LED/contact
+   verification, timed pulsing, and 16-relay status bitmap inspection.
 
 Test Methodologies & Tools
 ==========================
 
-* **Automated Serial Fault Injection** (``pytest`` + ``pyserial``): Sends
-  deliberately corrupted checksum frames (bytes ``[3]`` and ``[7]``) and
-  undefined command bytes (``'X'``) over 9600-baud USB serial, verifies the
-  echoed error codes and response checksums, and confirms relay state
-  invariance via ``'G'`` status queries. Annotated with
-  ``# [itest->SW_REQ__relayactuator__*]`` for automatic extraction into
-  :doc:`generated_traces` and optional JUnit XML ingestion.
-* **Running-Daemon Safety Guard** (``tests/controllino_protocol.py``): Opening
-  an AVR USB serial port triggers a DTR reset and disrupts any active
-  controller. Before opening the port, the session fixture aborts immediately
-  if ``/var/local/aquarium-ctrl.pid`` is not ``0``, ``pgrep -x aquarium_control``
-  finds a live process, or ``aquarium_control.service`` is active in systemd.
-  An explicit ``--port`` flag is required (and macOS ``/dev/cu.debug-console``
-  is rejected).
-* **Autonomous Failsafe Bench Verification:** Unplugging USB serial (or
-  silencing heartbeats) to prove the 3-minute communication silence watchdog,
-  and holding relays ``R4`` / ``R6`` energized while transmitting valid ``'H'``
-  heartbeats to prove the independent 1-minute per-relay runtime guard.
+* **Automated Serial Fault Injection & Failsafe HIL** (``pytest`` + ``pyserial``):
+  Sends deliberately corrupted checksum frames (bytes ``[3]`` and ``[7]``),
+  undefined command bytes (``'X'``), and timed relay/heartbeat/silence sequences
+  over 9600-baud USB serial, validating responses and 16-relay ``'G'`` bitmaps.
+  Annotated with ``# [itest->SW_REQ__relayactuator__*]`` for automatic
+  extraction into :doc:`generated_traces` and optional JUnit XML ingestion.
+* **Running-Daemon & Actuation Safety Guards** (``tests/controllino_protocol.py``,
+  ``tests/conftest.py``): Opening an AVR USB serial port triggers a DTR reset
+  and disrupts any active controller. Before opening the port, the session
+  fixture aborts immediately if ``/var/local/aquarium-ctrl.pid`` is not ``0``,
+  ``pgrep -x aquarium_control`` finds a live process, or
+  ``aquarium_control.service`` is active in systemd. An explicit ``--port``
+  flag is required (macOS ``/dev/cu.debug-console`` is rejected), and
+  relay-actuating failsafe tests are skipped unless ``--allow-actuation`` is
+  explicitly passed.
 * **Build Verification:** Compiling and flashing the sketch in the Arduino IDE
   targeting ``CONTROLLINO_Boards:avr:controllino_mega`` (:doc:`firmware_build`).
 
@@ -51,13 +55,13 @@ Test Environment & Execution
 ============================
 
 #. Flash the updated sketch via the Arduino IDE (:doc:`firmware_build`).
-#. Connect the CONTROLLINO MEGA via USB serial with live aquarium pumps and
-   heaters **disconnected** (verify using relay indicator LEDs and multimeter /
-   bench load).
+#. Connect the CONTROLLINO MEGA via USB serial with live aquarium pumps,
+   feeder, and heater **physically disconnected** (verify using relay indicator
+   LEDs and multimeter / bench load).
 #. Ensure ``aquarium_control`` is stopped (``sudo systemctl stop aquarium_control.service``
    on the Raspberry Pi).
 #. Install the lightweight Python test dependencies once and run the automated
-   protocol tests:
+   HIL tests:
 
    .. code-block:: bash
 
@@ -65,17 +69,31 @@ Test Environment & Execution
       python3 -m venv .venv
       .venv/bin/pip install -r tests/requirements.txt
 
-      # Hardware-free self-tests (protocol framing & safety guard)
+      # Hardware-free self-tests (protocol framing, bitmap decoding & safety guard)
       .venv/bin/pytest -m "not hil"
 
-      # Automated HIL protocol tests against a connected CONTROLLINO MEGA
-      .venv/bin/pytest --port /dev/ttyACM0 tests/test_serial_protocol.py
-      # (On macOS use the Controllino USB modem port, e.g. --port /dev/cu.usbmodem12201)
+      # Fast non-actuating HIL protocol tests (~5 s; failsafe actuation tests skipped)
+      # On Raspberry Pi / Linux:
+      .venv/bin/pytest --port=/dev/ttyACM0 tests/test_serial_protocol.py
+      # On macOS (list attached ports with `ls /dev/cu.usbmodem*`, e.g. /dev/cu.usbmodem12401):
+      .venv/bin/pytest --port=/dev/cu.usbmodem12401 tests/test_serial_protocol.py
+
+      # Full automated HIL suite incl. 1-min runtime guard & 3-min silence watchdog (~8 min)
+      # WARNING: Run ONLY with live pumps, feeder, and heater physically disconnected!
+      .venv/bin/pytest --port=/dev/ttyACM0 --allow-actuation
+      # On macOS:
+      .venv/bin/pytest --port=/dev/cu.usbmodem12401 --allow-actuation
 
       # Optional: export JUnit XML for live pass/fail ingestion by aquariumcontrol-doc
-      .venv/bin/pytest --port /dev/ttyACM0 --junitxml=junit.xml tests/test_serial_protocol.py
+      .venv/bin/pytest --port=/dev/cu.usbmodem12401 --allow-actuation --junitxml=junit.xml
       cd ../aquariumcontrol-doc
       make strict RELAYACTUATOR_JUNIT_XML=../aquariumcontrol-relayactuator/junit.xml
+
+   .. tip::
+
+      Always use ``--port=<device>`` with ``=`` (or set ``CONTROLLINO_PORT=<device>``)
+      so ``pytest`` does not mistake the ``/dev/...`` device path for a test
+      directory before loading ``pytest.ini`` and ``tests/conftest.py``.
 
 #. Execute the remaining manual bench verification cases below in sequence.
 
@@ -83,19 +101,20 @@ Quality Gates & Known Limitations
 =================================
 
 * **Firmware release gate:** Every firmware modification must compile cleanly
-  in the Arduino IDE, pass the automated ``pytest`` protocol suite, and pass
-  all manual hardware bench cases below before reconnecting live aquarium
+  in the Arduino IDE, pass the full automated ``pytest`` HIL suite (with
+  ``--allow-actuation`` on the disconnected bench), and pass the remaining
+  manual hardware bench cases below before reconnecting live aquarium
   equipment.
 * **Known limitations:** Automated HIL tests require a physically attached
   CONTROLLINO MEGA and therefore execute locally rather than in GitHub Actions
-  CI; relay actuation and long-duration watchdog failsafes remain manual bench
-  cases.
+  CI; physical contact/LED checks for staggered startup, relay/digital-IO
+  switching, and timed pulsing remain manual bench cases.
 
 Traceable Test Cases
 ====================
 
-Automated HIL Protocol Tests (``pytest``)
------------------------------------------
+Automated HIL Protocol & Failsafe Tests (``pytest``)
+----------------------------------------------------
 
 .. needtable::
    :filter: type == 'test_case' and repo == 'aquariumcontrol-relayactuator' and test_level == 'integration'
@@ -174,33 +193,3 @@ Manual Hardware Bench Cases
    Set a known subset of relays across ``R0..R7`` and ``R8..R15``, send a
    ``'G'`` query frame, and verify that response bytes ``[4]`` and ``[5]`` match
    the exact relay state bitmap with valid XOR checksums.
-
-.. test_case:: Verify 3-Minute Silence Watchdog Fallback to Safe State
-   :id: TC__relayactuator_manual__silence_watchdog
-   :repo: aquariumcontrol-relayactuator
-   :test_level: manual
-   :framework: manual
-   :result: not_run
-   :fully_verifies: SW_REQ__relayactuator__silence_watchdog
-   :tags: relayactuator_manual
-   :version: 1
-
-   Energize non-default relays (e.g. heater and refill pump), confirm periodic
-   ``'H'`` heartbeat frames keep them energized for >3 minutes, then stop
-   sending frames (or unplug USB serial) and verify that all relays return to
-   their safe default states after ~3 minutes.
-
-.. test_case:: Verify 1-Minute Independent Runtime Cutoff for Feeder and Refill Pump
-   :id: TC__relayactuator_manual__unsafe_state_timeout
-   :repo: aquariumcontrol-relayactuator
-   :test_level: manual
-   :framework: manual
-   :result: not_run
-   :fully_verifies: SW_REQ__relayactuator__unsafe_state_timeout
-   :tags: relayactuator_manual
-   :version: 1
-
-   Energize the fresh water refill pump (``R4``) and feeder (``R6``) relays
-   while continuing to transmit valid ``'H'`` heartbeats so the 3-minute silence
-   watchdog does not fire, and verify that the Controllino autonomously forces
-   each relay back to its safe default state after ~1 minute.

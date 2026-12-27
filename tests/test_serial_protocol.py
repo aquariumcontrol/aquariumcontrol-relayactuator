@@ -2,9 +2,9 @@
 
 Run against a connected CONTROLLINO MEGA with ``aquarium_control`` stopped:
 
-    pytest --port /dev/ttyACM0 tests/test_serial_protocol.py
+    pytest --port=/dev/ttyACM0 tests/test_serial_protocol.py
     # or on macOS:
-    pytest --port /dev/cu.usbmodem12201 tests/test_serial_protocol.py
+    pytest --port=/dev/cu.usbmodem12401 tests/test_serial_protocol.py
 """
 
 from __future__ import annotations

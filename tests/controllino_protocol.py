@@ -22,6 +22,26 @@ CMD_UNSET_DIGITAL_IO = ord("J")
 ANS_CHECKSUMS_INVALID = ord("C")
 ANS_ERROR = ord("E")
 
+# Safe default states defined in AquariumControllino.ino (initPins):
+# R0..R9 = LOW, R10..R14 = HIGH, R15 = LOW
+# Bitmap encoding in getCharFromStateArray() is MSB-first per 8-relay group:
+#   R0..R7  = 0b00000000 = 0x00
+#   R8..R15 = 0b00111110 = 0x3E
+SAFE_DEFAULT_BITMAP = (0x00, 0x3E)
+
+# Relays guarded by the autonomous 1-minute unsafe-state runtime cutoff
+RELAY_REFILL_PUMP = 4
+RELAY_FEEDER = 6
+
+
+def relay_is_high(bitmap: tuple[int, int], relay_id: int) -> bool:
+    """Return True if relay_id (0..15) is HIGH in a ('G' response) 2-byte bitmap."""
+    if not 0 <= relay_id <= 15:
+        raise ValueError(f"relay_id must be in 0..15, got {relay_id}")
+    byte_val = bitmap[0] if relay_id < 8 else bitmap[1]
+    bit_pos = 7 - (relay_id % 8)
+    return bool(byte_val & (1 << bit_pos))
+
 
 def build_frame(
     cmd: int,
@@ -74,8 +94,8 @@ def assert_safe_serial_port(port: str | None) -> str:
     """Validate that an explicit, safe serial port was supplied."""
     if not port or not port.strip():
         raise RuntimeError(
-            "No serial port specified. Pass --port <device> (e.g. --port /dev/ttyACM0 "
-            "or --port /dev/cu.usbmodem12201) or set CONTROLLINO_PORT."
+            "No serial port specified. Pass --port=<device> (e.g. --port=/dev/ttyACM0 "
+            "or --port=/dev/cu.usbmodem12401) or set CONTROLLINO_PORT."
         )
     cleaned = port.strip()
     if "debug-console" in cleaned:

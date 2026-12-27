@@ -11,6 +11,9 @@ import pytest
 from controllino_protocol import (
     BAUD_RATE,
     CMD_GET_STATUS,
+    CMD_HEARTBEAT,
+    CMD_SET_RELAY,
+    CMD_UNSET_RELAY,
     DEFAULT_PID_FILE,
     FRAME_SIZE,
     STARTUP_RESET_WAIT_SECS,
@@ -58,6 +61,61 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=str(DEFAULT_PID_FILE),
         help=f"Path to aquarium_control PID lock file (default: {DEFAULT_PID_FILE}).",
     )
+    parser.addoption(
+        "--allow-actuation",
+        action="store_true",
+        default=False,
+        help=(
+            "Opt-in flag enabling HIL tests that actively switch physical relays "
+            "(ONLY use when live pumps, feeder, and heater are physically disconnected)."
+        ),
+    )
+    parser.addoption(
+        "--unsafe-timeout-max",
+        action="store",
+        type=float,
+        default=85.0,
+        help=(
+            "Maximum seconds to wait for the 1-minute unsafe-state cutoff on R4/R6 "
+            "(default: 85.0)."
+        ),
+    )
+    parser.addoption(
+        "--heartbeat-hold",
+        action="store",
+        type=float,
+        default=195.0,
+        help=(
+            "Seconds to hold non-default relays alive using periodic 'H' heartbeats "
+            "during the silence watchdog test (default: 195.0, > 3 minutes)."
+        ),
+    )
+    parser.addoption(
+        "--silence-wait",
+        action="store",
+        type=float,
+        default=205.0,
+        help=(
+            "Seconds of complete serial silence to wait for the 3-minute silence "
+            "watchdog fallback + initPins() stagger (default: 205.0)."
+        ),
+    )
+
+
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
+    if config.getoption("--allow-actuation"):
+        return
+    skip_actuation = pytest.mark.skip(
+        reason=(
+            "Requires --allow-actuation (run ONLY with live pumps, feeder, and heater "
+            "physically disconnected from the CONTROLLINO MEGA)."
+        )
+    )
+    for item in items:
+        if "actuation" in item.keywords:
+            item.add_marker(skip_actuation)
 
 
 class ControllinoLink:
@@ -80,6 +138,27 @@ class ControllinoLink:
             f"(received {len(response)} bytes: {response!r})"
         )
         return response
+
+    def send_heartbeat(self) -> None:
+        """Send a one-way keep-alive heartbeat ('H'); firmware transmits no reply."""
+        frame = build_frame(CMD_HEARTBEAT)
+        written = self._ser.write(frame)
+        self._ser.flush()
+        assert written == FRAME_SIZE, f"Short heartbeat write: {written}/{FRAME_SIZE} bytes"
+
+    def set_relay(self, relay_id: int) -> bytes:
+        """Energize relay_id (0..15) via 'S' and verify the echoed 8-byte frame."""
+        req = build_frame(CMD_SET_RELAY, byte1=relay_id)
+        resp = self.exchange(req)
+        assert resp == req, f"Unexpected 'S' echo for R{relay_id}: expected {req!r}, got {resp!r}"
+        return resp
+
+    def unset_relay(self, relay_id: int) -> bytes:
+        """De-energize relay_id (0..15) via 'U' and verify the echoed 8-byte frame."""
+        req = build_frame(CMD_UNSET_RELAY, byte1=relay_id)
+        resp = self.exchange(req)
+        assert resp == req, f"Unexpected 'U' echo for R{relay_id}: expected {req!r}, got {resp!r}"
+        return resp
 
     def query_relay_bitmap(self) -> tuple[int, int]:
         """Query the 16-relay status bitmap ('G') and return (R0..R7, R8..R15)."""

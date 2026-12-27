@@ -11,13 +11,27 @@ from controllino_protocol import (
     CMD_GET_STATUS,
     CMD_SET_RELAY,
     FRAME_SIZE,
+    SAFE_DEFAULT_BITMAP,
     assert_aquarium_control_not_running,
     assert_safe_serial_port,
     build_frame,
     corrupt_first_checksum,
     corrupt_second_checksum,
+    relay_is_high,
     verify_checksums,
 )
+
+
+def test_safe_default_bitmap_decoding() -> None:
+    for r in range(16):
+        expected_high = 10 <= r <= 14
+        assert relay_is_high(SAFE_DEFAULT_BITMAP, r) is expected_high
+    # R4 = bit 3 of byte 0 (0x08), R6 = bit 1 of byte 0 (0x02)
+    assert relay_is_high((0x0A, 0x3E), 4) is True
+    assert relay_is_high((0x0A, 0x3E), 6) is True
+    assert relay_is_high((0x0A, 0x3E), 0) is False
+    with pytest.raises(ValueError):
+        relay_is_high(SAFE_DEFAULT_BITMAP, 16)
 
 
 def test_build_and_verify_frame() -> None:
