@@ -121,6 +121,18 @@ Automated HIL Protocol & Failsafe Tests (``pytest``)
    :columns: id; title; file; result; fully_verifies
    :style: table
 
+.. note::
+
+   Running ``pytest`` across ``tests/`` executes **13 tests** in total: the
+   **4 traceable firmware HIL tests** listed above
+   (``tests/test_serial_protocol.py`` and ``tests/test_failsafe_timers.py``)
+   plus **9 hardware-free self-tests** in ``tests/test_protocol_helpers.py``
+   that verify the Python test harness itself (frame/checksum helpers, bitmap
+   decoding, serial-port validation, and the running-daemon safety guard).
+   Because the harness self-tests do not verify firmware requirements, they are
+   not included in the traceability table. Pass ``-m hil`` to run only the 4
+   firmware HIL tests.
+
 Manual Hardware Bench Cases
 ---------------------------
 
