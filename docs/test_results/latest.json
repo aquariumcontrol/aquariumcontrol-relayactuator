@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "repo": "aquariumcontrol-relayactuator",
+  "short_name": "relayactuator",
+  "version": "v0.0.0",
+  "semver": "v0.0.0",
+  "git_branch": "main",
+  "git_commit": "a878a5d64669763d548eb9ad2ccb689f90517b89",
+  "code_commit": "ef4cae4d47a8f71cbb9d7ff83d91deb1850843f2",
+  "git_dirty": false,
+  "timestamp_utc": "2026-12-27T09:36:35Z",
+  "environment": "CONTROLLINO MEGA (/dev/cu.usbmodem12401)",
+  "source_kind": "junit",
+  "runner": "pytest --port=/dev/cu.usbmodem12401 --allow-actuation",
+  "summary": {
+    "total": 13,
+    "passed": 13,
+    "failed": 0,
+    "skipped": 0
+  },
+  "coverage": {},
+  "cases": {
+    "test_unsafe_state_timeout": {
+      "result": "passed",
+      "message": ""
+    },
+    "test_silence_watchdog": {
+      "result": "passed",
+      "message": ""
+    },
+    "test_safe_default_bitmap_decoding": {
+      "result": "passed",
+      "message": ""
+    },
+    "test_build_and_verify_frame": {
+      "result": "passed",
+      "message": ""
+    },
+    "test_status_frame_checksums": {
+      "result": "passed",
+      "message": ""
+    },
+    "test_safe_serial_port_validation": {
+      "result": "passed",
+      "message": ""
+    },
+    "test_safety_guard_passes_when_stopped": {
+      "result": "passed",
+      "message": ""
+    },
+    "test_safety_guard_blocks_on_active_pid_file": {
+      "result": "passed",
+      "message": ""
+    },
+    "test_safety_guard_blocks_on_empty_pid_file": {
+      "result": "passed",
+      "message": ""
+    },
+    "test_safety_guard_blocks_on_pgrep_hit": {
+      "result": "passed",
+      "message": ""
+    },
+    "test_safety_guard_blocks_on_systemd_active": {
+      "result": "passed",
+      "message": ""
+    },
+    "test_serial_frame_checksum_validation": {
+      "result": "passed",
+      "message": ""
+    },
+    "test_unknown_command_rejected": {
+      "result": "passed",
+      "message": ""
+    }
+  }
+}
