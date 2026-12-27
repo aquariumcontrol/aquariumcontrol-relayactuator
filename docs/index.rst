@@ -1,6 +1,6 @@
-==================================
-aquariumcontrol-relayactuator Docs
-==================================
+==============
+Relay Actuator
+==============
 
 Component-level documentation, firmware requirements (``sw_req``), build and
 flashing instructions, bench verification cases (``test_case``), and

@@ -1,6 +1,6 @@
-========================================
-aquariumcontrol-relayactuator Components
-========================================
+=========================
+Relay Actuator Components
+=========================
 
 Software module (``sw_mod`` / ``MOD__``) and component inventory
 (``comp`` / ``COMP__``) for the CONTROLLINO MEGA Arduino firmware repository
