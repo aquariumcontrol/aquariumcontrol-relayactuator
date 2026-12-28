@@ -9,7 +9,7 @@ Controllino relay actuator firmware maintained in the
 For the serial protocol contract, dynamic sequence views, and hardware overview,
 see :need:`INT__controllino_serial`,
 :need:`SYS_ARC__relays__controllino_interaction`, and
-:doc:`/hardware/arduino_relay_actuation`.
+:doc:`/_components/hardware/arduino_relay_actuation`.
 
 Sketch Layout & Target Board
 ============================
